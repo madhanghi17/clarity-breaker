@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Sunflower Field — Advanced Internal System Analyzer</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --paper:#fffaf1; --soft:#fbf2df; --ink:#2b2b2b; --muted:#7c6b5a;
+    --sun:#f6c94e; --leaf:#88b25d; --accent:#f0d28b; --shadow: 0 14px 40px rgba(34,30,24,0.08);
+    --glass: rgba(255,255,255,0.6);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#fffaf6,#fff6ee);font-family:Inter,system-ui,Segoe UI,Roboto,Arial;color:var(--ink)}
+  .page{min-height:100vh;padding:28px;display:flex;align-items:center;justify-content:center}
+  .app{
+    width:1050px;max-width:96%;border-radius:18px;padding:18px;background:
+    linear-gradient(180deg, rgba(255,255,255,0.95), rgba(255,255,255,0.9));
+    box-shadow:var(--shadow);border:1px solid rgba(0,0,0,0.04);display:flex;gap:18px;position:relative;overflow:hidden;
+  }
+
+  /* left column main */
+  .main{flex:1 1 700px;padding:18px;border-radius:12px;background:
+    url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><defs><pattern id="p" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="%23fff7ec"/><rect x="0" y="39" width="40" height="1" fill="%23f6ead3"/></pattern></defs><rect width="100%" height="100%" fill="url(%23p)"/></svg>') repeat;min-height:720px}
+  header{display:flex;align-items:center;gap:14px}
+  .logo{width:64px;height:64px;border-radius:12px;background:linear-gradient(180deg,var(--sun),#e7bb35);display:flex;align-items:center;justify-content:center;font-weight:700;color:#3a2300;font-family:'Patrick Hand',cursive;font-size:20px}
+  h1{margin:0;font-family:'Patrick Hand',cursive;font-size:20px}
+  p.lead{margin:6px 0 12px;color:var(--muted);font-size:13px}
+
+  /* analysis panel */
+  .panel{display:flex;gap:12px;margin-top:12px}
+  .leftPanel{flex:1 1 460px}
+  .rightPanel{width:320px}
+
+  .card{background:linear-gradient(180deg,rgba(255,255,255,0.9),rgba(255,255,255,0.85));border-radius:12px;padding:12px;border:1px solid rgba(0,0,0,0.03);box-shadow:0 8px 28px rgba(0,0,0,0.04)}
+  .notebook{min-height:340px;border-radius:10px;padding:12px;overflow:auto; background-image:linear-gradient(to bottom, rgba(0,0,0,0.03) 1px, transparent 1px); background-size: 100% 32px}
+
+  .entry{margin:10px 0;padding:10px;border-radius:10px}
+  .entry.bot{background:linear-gradient(180deg,#fdfefb,#f9fff0);border-left:4px solid rgba(136,178,93,0.12)}
+  .entry.user{background:linear-gradient(180deg,#fff7ea,#fff2e7);border-right:4px solid rgba(219,160,45,0.12);margin-left:auto}
+
+  .controls{display:flex;gap:10px;margin-top:12px}
+  input[type="text"]{flex:1;padding:12px;border-radius:10px;border:1px dashed rgba(0,0,0,0.06);background:transparent}
+  button.primary{padding:12px 16px;border-radius:10px;border:none;background:linear-gradient(180deg,#ffd96a,#f2c24d);color:#2d1f00;font-weight:700;cursor:pointer;box-shadow:0 6px 16px rgba(242,194,77,0.12)}
+  .btn-ghost{padding:8px 10px;border-radius:10px;border:1px dashed rgba(0,0,0,0.06);background:transparent;cursor:pointer}
+
+  .meter{display:flex;gap:8px;align-items:center}
+  .bar{height:12px;border-radius:8px;background:linear-gradient(90deg,#fff,#fff);overflow:hidden;border:1px solid rgba(0,0,0,0.04)}
+  .bar-inner{height:100%;border-radius:8px;background:linear-gradient(90deg,var(--leaf),#7fbf5e);width:0%}
+
+  /* decision tree style */
+  .tree{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+  .tree .node{background:var(--glass);padding:8px 10px;border-radius:10px;border:1px solid rgba(0,0,0,0.03);min-width:120px}
+
+  /* session list */
+  .session-list{max-height:240px;overflow:auto;margin-top:8px}
+  .session-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:8px;border:1px dashed rgba(0,0,0,0.04);margin-bottom:8px;background:rgba(255,255,255,0.6)}
+  .session-item .meta{font-size:13px;color:var(--muted)}
+  .session-actions{display:flex;gap:6px}
+
+  /* footer tiny */
+  footer.small{font-size:13px;color:var(--muted);margin-top:8px}
+
+  /* welcome modal (improved) */
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;background:linear-gradient(180deg,rgba(255,255,235,0.95),rgba(255,250,235,0.9));z-index:40}
+  .welcome{width:760px;max-width:96%;border-radius:14px;padding:18px;background:linear-gradient(180deg,#fffdf6,#fff9ef);box-shadow:0 18px 40px rgba(0,0,0,0.08);border:1px solid rgba(0,0,0,0.04);display:flex;gap:12px}
+  .welcome-left{flex:1}
+  .welcome-right{width:240px}
+  .chip{padding:8px 10px;border-radius:999px;background:var(--sun);opacity:0.95;border:1px solid rgba(0,0,0,0.03);cursor:pointer}
+
+  /* small responsive */
+  @media (max-width:1100px){
+    .app{flex-direction:column}
+    .rightPanel{width:100%}
+    .main{min-height:auto}
+  }
+
+  /* subtle animations */
+  .entry{opacity:0;transform:translateY(8px);animation:pop .28s ease forwards}
+  @keyframes pop{to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+  <div class="page" role="main">
+    <div class="app" aria-label="Sunflower Field Advanced Analyzer">
+      <div class="main" id="mainArea">
+        <header>
+          <div class="logo" aria-hidden="true">🌻</div>
+          <div>
+            <h1>Sunflower Field — Advanced Analyzer</h1>
+            <p class="lead">Energy leaks • Thinking speed • Emotion root • Decision architect — advanced rule-based analysis with session journaling.</p>
+          </div>
+        </header>
+
+        <div class="panel">
+          <div class="leftPanel">
+            <div class="card">
+              <div style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+                <div>
+                  <div style="font-weight:600">Active Purpose</div>
+                  <div id="activePurpose" class="small" style="margin-top:6px;color:var(--muted)">— none —</div>
+                </div>
+                <div style="text-align:right">
+                  <button class="btn-ghost" id="reopenWelcome" title="Set purpose again">Edit purpose</button>
+                </div>
+              </div>
+
+              <div class="notebook" id="log" aria-live="polite" tabindex="0" style="margin-top:12px">
+                <!-- entries -->
+              </div>
+
+              <div class="controls" style="margin-top:12px">
+                <input id="input" type="text" placeholder="Type a thought, decision, or describe your energy state (short)." aria-label="Input" />
+                <button class="primary" id="analyzeBtn">Analyze</button>
+                <button class="btn-ghost" id="exportBtn" title="Export session as text">Export</button>
+              </div>
+
+              <div style="display:flex;gap:10px;margin-top:10px;align-items:center">
+                <button class="btn-ghost" id="groundBtn">Ground 5-4-3-2-1</button>
+                <button class="btn-ghost" id="boxBtn">Box Breathing 30s</button>
+                <button class="btn-ghost" id="clarityBtn">30s Clarity Q</button>
+                <div style="margin-left:auto" class="small">Tip: press Enter to analyze</div>
+              </div>
+
+            </div>
+
+            <div style="display:flex;gap:12px;margin-top:12px">
+              <div class="card" style="flex:1">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <div style="font-weight:600">Quick Summary</div>
+                  <div class="small" id="summaryTime">—</div>
+                </div>
+                <div style="margin-top:10px" id="summaryBox" class="small">No analysis yet.</div>
+                <footer class="small">One-line summary derived from the last analysis.</footer>
+              </div>
+
+              <div class="card" style="width:280px">
+                <div style="font-weight:600">Thinking Speed</div>
+                <div style="margin-top:10px" id="speedMeter" class="meter">
+                  <div style="width:160px"><div class="bar" aria-hidden="true"><div id="speedBar" class="bar-inner" style="width:0%"></div></div></div>
+                  <div id="speedLabel" class="small" style="min-width:100px;text-align:right">—</div>
+                </div>
+                <div style="margin-top:12px;font-size:13px;color:var(--muted)">Visual gauge: higher = racing/over-speeding; lower = slow/stuck.</div>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;display:flex;gap:12px">
+              <div class="card" style="flex:1">
+                <div style="font-weight:600">Energy Leak Detector</div>
+                <div id="leakList" style="margin-top:10px"></div>
+              </div>
+
+              <div class="card" style="width:280px">
+                <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:600">Decision Architect</div><div class="small">Mini</div></div>
+                <div id="decisionArea" style="margin-top:10px" class="small">No decision detected.</div>
+              </div>
+            </div>
+
+          </div>
+
+          <aside class="rightPanel">
+            <div class="card">
+              <div style="font-weight:600">Session Journal</div>
+              <div class="small" style="margin-top:8px">Saved locally in your browser (last 30).</div>
+              <div class="session-list" id="sessions"></div>
+              <div style="display:flex;gap:8px;margin-top:8px">
+                <button class="btn-ghost" id="clearSessions">Clear</button>
+                <button class="btn-ghost" id="downloadAll">Download All</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div style="font-weight:600">Detected Issues</div>
+              <div id="issues" class="small" style="margin-top:8px">— none —</div>
+            </div>
+
+            <div class="card" style="text-align:center">
+              <div style="font-size:32px">🌻</div>
+              <div class="small" style="margin-top:8px">Sunflower Field — a calming tool to clarify choices and energy.</div>
+            </div>
+          </aside>
+        </div>
+
+      </div>
+
+      <!-- right thin column for controls (decorative) -->
+      <div style="width:220px;display:flex;flex-direction:column;gap:12px;">
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start">
+          <div style="font-weight:600">Quick Actions</div>
+          <button class="btn-ghost" id="reframePrev">Reframe last</button>
+          <button class="btn-ghost" id="repeatLast">Re-run last</button>
+          <button class="btn-ghost" id="copySummary">Copy summary</button>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:600">Shortcuts</div>
+          <div class="small" style="margin-top:8px">
+            • Enter = analyze<br>
+            • / = open welcome purpose<br>
+            • R = re-run last
+          </div>
+        </div>
+
+        <div class="card small">
+          <strong>Privacy</strong> — Everything stays in your browser. No external servers.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- welcome overlay (modal) -->
+  <div class="overlay" id="welcomeOverlay" role="dialog" aria-modal="true" aria-label="Welcome dialog">
+    <div class="welcome" role="document">
+      <div class="welcome-left">
+        <h2 style="margin:0;font-family:'Patrick Hand',cursive">Welcome to Sunflower Field 🌻</h2>
+        <p class="small" style="margin:6px 0">This tool helps you spot energy leaks, calm racing thoughts, find emotional roots, and sketch decision outcomes. Type a purpose or choose a quick chip.</p>
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <input id="welcomeInput" placeholder="e.g., 'I'm exhausted and can't decide to rest or study'" style="flex:1;padding:10px;border-radius:10px;border:1px dashed rgba(0,0,0,0.06)" />
+          <button class="primary" id="welcomeGo">Start</button>
+        </div>
+
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="chip" data-purpose="I feel drained and need energy tips">I feel drained</button>
+          <button class="chip" data-purpose="Help me decide between internship and semester">Decision help</button>
+          <button class="chip" data-purpose="My thoughts are racing and I need calm">Calm racing thoughts</button>
+          <button class="chip" data-purpose="I need a micro-action to start work">Micro plan</button>
+        </div>
+
+        <p class="small" style="margin-top:10px;color:var(--muted)">Press <kbd>/</kbd> anytime to re-open this overlay.</p>
+      </div>
+
+      <div class="welcome-right" style="display:flex;flex-direction:column;align-items:center;justify-content:center">
+        <div style="font-size:72px">🌻</div>
+        <div class="small" style="margin-top:8px">A calm field to clarify your inner system.</div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ============================
+   Advanced Sunflower Field Logic
+   ============================ */
+
+/* --- Utilities --- */
+function stableHash(s){
+  let h = 2166136261 >>> 0;
+  for (let i=0;i<s.length;i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h;
+}
+function pick(arr,n){ return arr[n % arr.length]; }
+function escapeHtml(t){ return String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* --- Heuristics & data --- */
+const ENERGY_KEYSETS = [
+  {k:'people', words:['boss','bosses','friend','friends','partner','partner','roommate','colleague','manager'], label:'People drain'},
+  {k:'screens', words:['phone','instagram','tiktok','screen','youtube','social media','scroll','notification'], label:'Screen / social drain'},
+  {k:'sleep', words:['sleep','insomnia','tired','exhausted','rest','slept'], label:'Sleep deficit'},
+  {k:'tasks', words:['overwhelmed','overload','too much','task','tasks','deadline','busy'], label:'Task overload'},
+  {k:'choices', words:['decide','decision','choose','choice','which to','options','option'], label:'Decision fatigue'},
+  {k:'food', words:['hungry','eat','food','caffeine','coffee','sugar'], label:'Nutrition swings'},
+  {k:'relationships', words:['argument','fight','breakup','relationship','toxic'], label:'Relationship strain'}
+];
+
+const EMO_KEYSETS = [
+  {k:'anxiety', words:['anx','anxious','nervous','panic','worried','worry','stress'], label:'Anxiety / worry'},
+  {k:'sadness', words:['sad','down','depress','lonely','tear','cry'], label:'Sadness / low mood'},
+  {k:'anger', words:['angry','mad','furious','annoy','irritat'], label:'Anger / frustration'},
+  {k:'fatigue', words:['tired','exhausted','burnout','drained'], label:'Fatigue / burnout'},
+  {k:'confusion', words:['confused','lost','uncertain','unsure','doubt'], label:'Confusion / uncertainty'}
+];
+
+const MICRO_MAP = {
+  'recharge': ['Rest in a dark room for 20 minutes','Drink a glass of water and step outside for 5 minutes','Do a 5-minute gentle walk'],
+  'skill-building': ['Do the smallest study task for 10 minutes','Write a quick summary paragraph','Watch a 5-min focused explainer and note 2 facts'],
+  'career/earnings': ['List two pros & cons in 4 bullets','Send one short career-related message','Search one relevant opportunity for 5 minutes'],
+  'social/joy': ['Message one friend to check in','Plan a low-effort social activity','Call someone you care about for 3 minutes'],
+  'financial caution': ['Note one small thing to postpone buying','Check budget for 2 minutes','Set a simple spending limit for today'],
+  'general-impact': ['Do one tiny step for 8 minutes','Write one sentence why this matters','Break the task into two parts and do part one']
+};
+
+/* --- Detection functions --- */
+function detectEnergyLeaks(text){
+  const t = text.toLowerCase();
+  const scores = {};
+  ENERGY_KEYSETS.forEach(k=>{
+    let score = 0;
+    k.words.forEach(w=>{
+      if (t.includes(w)) score += 1;
+    });
+    if (score > 0) scores[k.label] = score;
+  });
+  // subtle heuristics: mention "can't" "unable" -> task overload, mention "decide" -> choice
+  if (t.match(/\b(can't|cannot|unable|stuck)\b/)) scores['Task overload'] = (scores['Task overload']||0) + 1;
+  // fallback deterministic: pick by hash if empty
+  if (Object.keys(scores).length === 0){
+    const seed = stableHash(t||'none');
+    const choice = pick(['Screen / social drain','Sleep deficit','Decision fatigue','Task overload'], seed);
+    scores[choice] = 1;
+  }
+  return scores;
+}
+
+function detectEmotionRoot(text){
+  const t = text.toLowerCase();
+  for (const e of EMO_KEYSETS){
+    for (const w of e.words) if (t.includes(w)) return e.label;
+  }
+  // heuristics
+  if (/\b(lost|empty|meaning)\b/.test(t)) return 'Existential unease';
+  const seed = stableHash(t||'none');
+  return pick(['Mild anxiety','Transient sadness','Fatigue-driven mood','Stress response'], seed);
+}
+
+function detectThinkingSpeed(text){
+  const words = text.trim().split(/\s+/).filter(Boolean).length || 0;
+  const punct = (text.match(/[,.!?;]/g)||[]).length;
+  // indicator: many words with few punctuation -> racing (over-speed)
+  const density = words / Math.max(1,punct);
+  if (/\bracing\b|\bcan't stop\b|\bnonstop\b|\brapid\b|\brush\b/i.test(text)) return {label:'over-speeding',score:0.9};
+  if (/\bslow\b|\bslowed\b|\bstuck\b|\bfrozen\b|\blag\b/i.test(text)) return {label:'under-speeding',score:0.9};
+  // density thresholds tuned:
+  if (density > 18 && words > 12) return {label:'over-speeding',score:0.75};
+  if (words <= 6 && punct >= 1) return {label:'under-speeding',score:0.7};
+  return {label:'normal',score:0.6};
+}
+
+function buildDecisionSketch(text){
+  const lower = text.toLowerCase();
+  let match = lower.match(/between\s+([^,]+?)\s+and\s+([^.,;]+)/i);
+  if (!match) match = lower.match(/(?:choose|decide|pick)\s+([^,]+?)\s+or\s+([^.,;]+)/i);
+  if (!match) match = lower.match(/([^,]+?)\s+or\s+([^.,;?]+)/i);
+  if (!match) return null;
+  const a = match[1].trim(), b = match[2].trim();
+  const aEffects = analyzeOptionEffects(a);
+  const bEffects = analyzeOptionEffects(b);
+  return {a,b,aEffects,bEffects};
+}
+function analyzeOptionEffects(opt){
+  const lower = opt.toLowerCase();
+  const tags = [];
+  if (/\b(rest|sleep|nap|relax|break)\b/.test(lower)) tags.push('recharge');
+  if (/\b(study|learn|class|exam|practice)\b/.test(lower)) tags.push('skill-building');
+  if (/\b(work|intern|job|money|salary)\b/.test(lower)) tags.push('career/earnings');
+  if (/\b(travel|party|social|friends|date)\b/.test(lower)) tags.push('social/joy');
+  if (/\b(save|invest|budget)\b/.test(lower)) tags.push('financial caution');
+  if (tags.length === 0) tags.push('general-impact');
+  return tags;
+}
+
+/* --- UI & session logic --- */
+const logEl = document.getElementById('log');
+const inputEl = document.getElementById('input');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const welcomeOverlay = document.getElementById('welcomeOverlay');
+const welcomeInput = document.getElementById('welcomeInput');
+const welcomeGo = document.getElementById('welcomeGo');
+const chipEls = document.querySelectorAll('.chip');
+const activePurposeEl = document.getElementById('activePurpose');
+const leakListEl = document.getElementById('leakList');
+const decisionArea = document.getElementById('decisionArea');
+const speedBar = document.getElementById('speedBar');
+const speedLabel = document.getElementById('speedLabel');
+const summaryBox = document.getElementById('summaryBox');
+const summaryTime = document.getElementById('summaryTime');
+const sessionsEl = document.getElementById('sessions');
+const issuesEl = document.getElementById('issues');
+const exportBtn = document.getElementById('exportBtn');
+const groundBtn = document.getElementById('groundBtn');
+const boxBtn = document.getElementById('boxBtn');
+const clarityBtn = document.getElementById('clarityBtn');
+const reopenWelcome = document.getElementById('reopenWelcome');
+const reframePrev = document.getElementById('reframePrev');
+const repeatLast = document.getElementById('repeatLast');
+const copySummary = document.getElementById('copySummary');
+const downloadAll = document.getElementById('downloadAll');
+const clearSessions = document.getElementById('clearSessions');
+
+let activePurpose = '';
+let lastAnalysis = null;
+
+/* --- session storage helpers --- */
+function loadSessions(){ try { return JSON.parse(localStorage.getItem('sf_sessions')||'[]'); } catch(e){ return []; } }
+function saveSessions(arr){ localStorage.setItem('sf_sessions', JSON.stringify(arr)); }
+function pushSession(s){ const arr = loadSessions(); arr.unshift(s); if (arr.length>30) arr.pop(); saveSessions(arr); renderSessions(); }
+function renderSessions(){
+  const arr = loadSessions();
+  sessionsEl.innerHTML = '';
+  if (arr.length === 0){ sessionsEl.innerHTML = '<div class="small">No saved sessions yet.</div>'; return; }
+  arr.forEach((s,idx)=>{
+    const div = document.createElement('div'); div.className='session-item';
+    div.innerHTML = `<div><div style="font-weight:600">${escapeHtml(s.purpose)}</div><div class="meta">${escapeHtml(s.summary||'')} • ${new Date(s.t).toLocaleString()}</div></div>
+      <div class="session-actions">
+        <button class="btn-ghost" data-idx="${idx}" data-act="run">Run</button>
+        <button class="btn-ghost" data-idx="${idx}" data-act="export">Export</button>
+        <button class="btn-ghost" data-idx="${idx}" data-act="delete">Del</button>
+      </div>`;
+    sessionsEl.appendChild(div);
+  });
+}
+sessionsEl.addEventListener('click', e=>{
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const act = btn.getAttribute('data-act');
+  const idx = Number(btn.getAttribute('data-idx'));
+  const arr = loadSessions();
+  const s = arr[idx];
+  if (!s) return;
+  if (act === 'run'){ beginSession(s.purpose); /* allow re-run with same content */ }
+  if (act === 'export'){ downloadTextFile(`session-${new Date(s.t).toISOString()}.txt`, formatSessionText(s)); }
+  if (act === 'delete'){ arr.splice(idx,1); saveSessions(arr); renderSessions(); }
+});
+
+/* --- analysis runner --- */
+function appendBot(title, html){
+  const e = document.createElement('div'); e.className='entry bot'; e.innerHTML=`<strong>${escapeHtml(title)}</strong><div class="small">${html}</div>`; logEl.appendChild(e); logEl.scrollTop=logEl.scrollHeight; }
+function appendUser(text){
+  const e = document.createElement('div'); e.className='entry user'; e.innerHTML=`<strong>You</strong><div class="small">${escapeHtml(text)}</div>`; logEl.appendChild(e); logEl.scrollTop=logEl.scrollHeight; }
+
+function beginSession(purpose){
+  activePurpose = purpose;
+  activePurposeEl.innerText = purpose;
+  welcomeOverlay.style.display = 'none';
+  // clear previous log entries if you want — but we keep history in the view
+  appendBot('Sunflower Field', `Purpose: <em>${escapeHtml(purpose)}</em><div style="margin-top:8px;color:var(--muted)">Running advanced analysis: energy leaks, thinking speed, emotion root, decision sketch (if applicable), and micro-action proposal.</div>`);
+  runAnalysis(purpose);
+}
+
+function runAnalysis(text){
+  const t = text.trim();
+  const tLower = t.toLowerCase();
+  // 1) Energy leaks scores
+  const leakScores = detectEnergyLeaks(t);
+  const leakEntries = Object.keys(leakScores).map(k=>({k,score:leakScores[k]})).sort((a,b)=>b.score-a.score);
+  // render leak list with bars
+  let leakHtml = '';
+  leakEntries.forEach((le, i)=>{
+    const pct = Math.min(100, 20 + le.score*20); // simple mapping
+    leakHtml += `<div style="display:flex;align-items:center;gap:8px;margin:6px 0"><div style="flex:1">${escapeHtml(le.k)}</div><div style="width:120px"><div style="height:10px;border-radius:6px;background:rgba(0,0,0,0.04)"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--leaf),#7fbf5e);border-radius:6px"></div></div></div></div>`;
+  });
+  leakListEl.innerHTML = leakHtml || '<div class="small">No obvious leaks found.</div>';
+  appendBot('Energy Leak Report', leakHtml || 'No obvious leaks detected.');
+
+  // 2) Thinking speed
+  const speed = detectThinkingSpeed(t);
+  let speedPct = 50;
+  if (speed.label === 'over-speeding') speedPct = 88;
+  else if (speed.label === 'under-speeding') speedPct = 18;
+  else speedPct = 50;
+  speedBar.style.width = speedPct + '%';
+  speedLabel.innerText = `${speed.label} (${Math.round(speed.score*100)}%)`;
+  appendBot('Thinking Speed', `Detected: <strong>${escapeHtml(speed.label)}</strong> — confidence ${Math.round(speed.score*100)}%`);
+
+  // 3) Emotion root
+  const emotion = detectEmotionRoot(t);
+  appendBot('Emotion Root', `Likely: <strong>${escapeHtml(emotion)}</strong>.`);
+
+  // 4) Decision architect
+  const tree = buildDecisionSketch(t);
+  if (tree){
+    const aTags = tree.aEffects.map(x=>escapeHtml(x)).join(', ');
+    const bTags = tree.bEffects.map(x=>escapeHtml(x)).join(', ');
+    const html = `<div class="tree"><div class="node"><strong>A</strong><div style="margin-top:6px">${escapeHtml(tree.a)}</div><div class="small" style="margin-top:6px">Impact: ${aTags}</div></div><div class="node" style="align-self:center">⇄</div><div class="node"><strong>B</strong><div style="margin-top:6px">${escapeHtml(tree.b)}</div><div class="small" style="margin-top:6px">Impact: ${bTags}</div></div></div>`;
+    decisionArea.innerHTML = html;
+    appendBot('Decision Sketch', html);
+  } else {
+    decisionArea.innerHTML = `<div class="small">No direct A vs B pattern detected. Ask: "Should I X or Y?" to get decision sketch.</div>`;
+  }
+
+  // 5) micro action
+  const primaryTag = computePrimaryTag(t, tree);
+  const seed = stableHash(t);
+  const microList = MICRO_MAP[primaryTag] || MICRO_MAP['general-impact'];
+  const micro = pick(microList, seed);
+  appendBot('Micro Action', `<div>${escapeHtml(micro)}</div><div style="margin-top:8px;color:var(--muted)">Try it now for 5–10 minutes and note one small change.</div>`);
+
+  // 6) summary + issues + save session
+  const summary = `${emotion} • ${Object.keys(leakScores).join(', ') || 'no leaks'} • ${speed.label}`;
+  summaryBox.innerText = summary;
+  summaryTime.innerText = new Date().toLocaleTimeString();
+  issuesEl.innerHTML = `<div><strong>Leaks:</strong> ${escapeHtml(Object.keys(leakScores).join(', ') || 'none')}</div><div style="margin-top:6px"><strong>Emotion:</strong> ${escapeHtml(emotion)}</div><div style="margin-top:6px"><strong>Speed:</strong> ${escapeHtml(speed.label)}</div>`;
+
+  // persist session
+  lastAnalysis = {t:Date.now(), purpose:text, leakScores, emotion, speed, decision:tree, micro, summary};
+  pushSession({t:lastAnalysis.t, purpose:lastAnalysis.purpose, summary:lastAnalysis.summary, full:lastAnalysis});
+}
+
+/* compute primary tag for micro action */
+function computePrimaryTag(text, tree){
+  if (tree && tree.aEffects && tree.aEffects.length) return tree.aEffects[0];
+  const t = text.toLowerCase();
+  if (/\bsleep|tired|rest|exhausted\b/.test(t)) return 'recharge';
+  if (/\bstudy|learn|exam|practice\b/.test(t)) return 'skill-building';
+  if (/\bwork|intern|job|career|money|salary\b/.test(t)) return 'career/earnings';
+  if (/\bfriend|party|social|date\b/.test(t)) return 'social/joy';
+  return 'general-impact';
+}
+
+/* --- export helpers --- */
+function formatSessionText(s){
+  return [
+    `Sunflower Field — Session`,
+    `Time: ${new Date(s.t).toLocaleString()}`,
+    `Purpose: ${s.purpose}`,
+    `Summary: ${s.summary}`,
+    '',
+    `Energy leaks: ${Object.keys(s.full.leakScores||{}).map(k=>`${k}(${s.full.leakScores[k]})`).join(', ')}`,
+    `Emotion root: ${s.full.emotion}`,
+    `Thinking speed: ${s.full.speed.label} (${Math.round(s.full.speed.score*100)}%)`,
+    `Decision: ${s.full.decision ? (s.full.decision.a + ' OR ' + s.full.decision.b) : 'none'}`,
+    `Micro-action: ${s.full.micro}`,
+    '',
+    '--- End of session ---'
+  ].join('\n');
+}
+function downloadTextFile(filename, text){
+  const blob = new Blob([text], {type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 500);
+}
+
+/* --- event wiring --- */
+analyzeBtn.addEventListener('click', ()=>{
+  const v = inputEl.value.trim();
+  if (!v){ // reopen welcome if empty
+    welcomeOverlay.style.display = 'flex';
+    welcomeInput.focus();
+    return;
+  }
+  appendUser(v);
+  runAnalysis(v);
+  inputEl.value = '';
+});
+inputEl.addEventListener('keydown', e=>{ if (e.key==='Enter') analyzeBtn.click(); });
+
+welcomeGo.addEventListener('click', ()=>{ const v = welcomeInput.value.trim()||'Need clarity'; beginSession(v); welcomeInput.value=''; });
+chipEls.forEach(c=>c.addEventListener('click', e=>{ welcomeInput.value = e.currentTarget.getAttribute('data-purpose'); }));
+
+exportBtn.addEventListener('click', ()=>{
+  if (!lastAnalysis) return alert('No session to export yet.');
+  downloadTextFile(`sunflower-session-${new Date(lastAnalysis.t).toISOString()}.txt`, formatSessionText({t:lastAnalysis.t, purpose:lastAnalysis.purpose, summary:lastAnalysis.summary, full:lastAnalysis}));
+});
+
+groundBtn.addEventListener('click', ()=>{ guidedGrounding(); });
+boxBtn.addEventListener('click', ()=>{ guidedBox(); });
+clarityBtn.addEventListener('click', ()=>{ guidedClarity(); });
+
+reopenWelcome.addEventListener('click', ()=>{ welcomeOverlay.style.display = 'flex'; welcomeInput.focus(); });
+reframePrev.addEventListener('click', ()=>{ if (!lastAnalysis) return alert('No previous analysis'); doReframe(lastAnalysis); });
+repeatLast.addEventListener('click', ()=>{ if (!lastAnalysis) return alert('No previous analysis'); runAnalysis(lastAnalysis.purpose); });
+copySummary.addEventListener('click', ()=>{ if (!lastAnalysis) return alert('No previous analysis'); navigator.clipboard?.writeText(lastAnalysis.summary).then(()=>alert('Summary copied to clipboard')); });
+downloadAll.addEventListener('click', ()=>{ const arr = loadSessions(); if (arr.length===0) return alert('No sessions'); const content = arr.map(s=>formatSessionText(s)).join('\n\n====\n\n'); downloadTextFile('sunflower-all-sessions.txt', content); });
+clearSessions.addEventListener('click', ()=>{ if (!confirm('Clear all saved sessions?')) return; saveSessions([]); renderSessions(); });
+
+document.addEventListener('keydown', e=>{
+  if (e.key === '/') { welcomeOverlay.style.display = 'flex'; welcomeInput.focus(); }
+  if (e.key.toLowerCase() === 'r') { if (lastAnalysis) runAnalysis(lastAnalysis.purpose); }
+});
+
+/* guided routines (simple timers & messages) */
+function guidedGrounding(){
+  appendBot('Grounding — 5-4-3-2-1', `<div style="margin-top:6px">1) Name 5 things you can see.<br/>2) Name 4 things you can touch.<br/>3) Name 3 things you can hear.<br/>4) Name 2 things you can smell.<br/>5) Name 1 taste or pleasant memory.<br/><div style="margin-top:8px;color:var(--muted)">Take 60 seconds and go through these slowly.</div></div>`);
+}
+function guidedBox(){
+  appendBot('Box Breathing — 30s', `<div style="margin-top:6px">Breathe in 4s — hold 4s — out 4s — hold 4s. Repeat 3 times. <div style="margin-top:8px;color:var(--muted)">Use your phone timer for 30 seconds.</div></div>`);
+}
+function guidedClarity(){
+  const q = pick(['What is one tiny step I can take now?','What fact weakens my worry?','What would I tell a friend?'], stableHash(inputEl.value||'clarity'));
+  appendBot('30s Clarity Question', `<div style="margin-top:6px">${escapeHtml(q)}<div style="margin-top:8px;color:var(--muted)">Spend 30 seconds answering — write or say it aloud.</div></div>`);
+}
+
+/* reframe: create simple reframing for primary phrase */
+function doReframe(analysis){
+  if (!analysis) return;
+  const text = analysis.purpose;
+  // simple heuristics: replace 'never' with 'sometimes', 'always' with 'often', soften 'I will' to test-step
+  let re = text.replace(/\bnever\b/ig,'sometimes').replace(/\balways\b/ig,'often').replace(/\b(I will|I'll)\b/ig,"I can try to");
+  appendBot('Quick Reframe', `Original: <em>${escapeHtml(text)}</em><div style="margin-top:8px">Reframe: <em>${escapeHtml(re)}</em></div>`);
+}
+
+/* --- on load --- */
+document.addEventListener('DOMContentLoaded', ()=>{
+  renderSessions();
+  welcomeInput.focus();
+  // small accessibility: trap focus to overlay? we allow escape
+});
+</script>
+</body>
+</html>
